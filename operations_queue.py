@@ -145,7 +145,9 @@ class OperationsQueue:
 
     def _maybe_commit_changes(self):
         """Commit changes to git repositories if there are any"""
-        if not self.sync_state.has_changes:
+        if not (
+            self.sync_state.has_changes or self.sync_engine.persistence_manager.has_failed_pushes
+        ):
             return
 
         try:
