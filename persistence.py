@@ -611,6 +611,20 @@ class PersistenceManager:
 
         return base_path
 
+    def is_excluded(self, relay_id: str, folder_uuid: str, path: str) -> bool:
+        connector = self.git_config.get_connector_for_folder(relay_id, folder_uuid)
+        return connector is not None and connector.excludes(path)
+
+    def is_document_excluded(self, relay_id: str, folder_uuid: str, doc_id: str) -> bool:
+        """Whether the accepted folder index places this document at an excluded path"""
+        filemeta = self.filemeta_folders.get(relay_id, {}).get(folder_uuid, {})
+        return any(
+            isinstance(metadata, dict)
+            and metadata.get("id") == doc_id
+            and self.is_excluded(relay_id, folder_uuid, path)
+            for path, metadata in filemeta.items()
+        )
+
     def load_persistent_data(self, relay_id: str):
         """Load document hashes, subdoc heads, filemeta, and local state."""
         # Ensure relay exists in data structures
@@ -1845,7 +1859,9 @@ class PersistenceManager:
         """Remove local file state tracking"""
         if relay_id in self.local_file_state:
             if folder_id in self.local_file_state[relay_id]:
-                self.local_file_state[relay_id][folder_id].pop(path, None)
+                # State is keyed by the filemeta path, with its slash; cleanup deletes without.
+                for key in (path, "/" + path.lstrip("/")):
+                    self.local_file_state[relay_id][folder_id].pop(key, None)
 
     def find_local_file_by_doc_id(
         self, relay_id: str, folder_id: str, doc_id: str

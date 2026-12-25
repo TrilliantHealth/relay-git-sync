@@ -55,6 +55,7 @@ url = "git@github.com:example/repository.git"
 branch = "main"
 remote_name = "origin"
 prefix = ""  # Optional subdirectory inside the repository
+exclude = ["scratch/queue"]  # Optional folder paths that are never mirrored
 
 # Local-only snapshots: commits are kept in the local Git repo and are not pushed
 [[git_connector]]
@@ -64,6 +65,10 @@ prefix = "shared"
 
 Add one `[[git_connector]]` per Shared Folder you want Git Sync to mirror. Omit `url`
 for local-only snapshots.
+
+`exclude` lists files or directories, relative to the Shared Folder, that Git Sync never
+writes or commits. Relay still syncs them between users. A file already in the mirror is
+deleted from it, though earlier commits still hold it.
 
 ### Event Transport
 

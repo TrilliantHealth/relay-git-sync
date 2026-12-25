@@ -218,6 +218,7 @@ class GitConnector:
     branch: str = "main"
     remote_name: str = "origin"
     prefix: str = ""
+    exclude: Tuple[str, ...] = ()  # folder-relative files and directories never mirrored
 
     def __post_init__(self):
         """Validate the configuration after initialization"""
@@ -235,6 +236,17 @@ class GitConnector:
             raise ValueError(f"Invalid shared_folder_id format: {self.shared_folder_id}")
         if len(self.relay_id.split("-")) != 5:
             raise ValueError(f"Invalid relay_id format: {self.relay_id}")
+
+        if not isinstance(self.exclude, (list, tuple)) or not all(
+            isinstance(entry, str) and entry.strip("/") for entry in self.exclude
+        ):
+            raise ValueError(f"exclude must be a list of non-empty paths: {self.exclude!r}")
+        self.exclude = tuple(entry.strip("/") for entry in self.exclude)
+
+    def excludes(self, path: str) -> bool:
+        """Whether a folder-relative path is an excluded entry or lies beneath one"""
+        relative = path.strip("/")
+        return any(relative == entry or relative.startswith(entry + "/") for entry in self.exclude)
 
 
 class GitConnectorConfig:
@@ -317,6 +329,7 @@ class GitConnectorConfig:
                         branch=connector_data.get("branch", "main"),
                         remote_name=connector_data.get("remote_name", "origin"),
                         prefix=connector_data.get("prefix", ""),
+                        exclude=connector_data.get("exclude", ()),
                     )
                     self.connectors.append(connector)
                     logger.debug(
@@ -398,6 +411,7 @@ class GitConnectorConfig:
                         "branch": c.branch,
                         "remote_name": c.remote_name,
                         "prefix": c.prefix,
+                        "exclude": list(c.exclude),
                     }
                     for c in self.connectors
                 ],

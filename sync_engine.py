@@ -424,6 +424,13 @@ class SyncEngine:
             isinstance(found_document_resource, (S3RemoteDocument, S3RemoteCanvas, S3RemoteFile))
             and file_path
         ):
+            folder_id = found_document_resource.folder_id
+            # The destination and the folder index can disagree, so either one excludes.
+            if self.persistence_manager.is_excluded(
+                relay_id, folder_id, file_path
+            ) or self.persistence_manager.is_document_excluded(relay_id, folder_id, doc_uuid):
+                return None
+
             # Create operation for update
             folder_resource = S3RemoteFolder(relay_id, found_document_resource.folder_id)
             operation = SyncOperation(
@@ -477,11 +484,18 @@ class SyncEngine:
         with folder_lock:
             try:
                 membership_size = self._file_entry_count(new_filemeta)
+                # Excluded entries count as absent from here on, so a file mirrored
+                # before its exclusion, or moved into one, is deleted by the cleanup.
+                mirrored_filemeta = {
+                    path: metadata
+                    for path, metadata in new_filemeta.items()
+                    if not self.persistence_manager.is_excluded(relay_id, folder_uuid, path)
+                }
                 local_file_count = self._local_file_count(relay_id, folder_uuid)
                 sync_filemeta = (
-                    self._changed_filemeta_entries(old_filemeta, new_filemeta)
+                    self._changed_filemeta_entries(old_filemeta, mirrored_filemeta)
                     if incremental
-                    else new_filemeta
+                    else mirrored_filemeta
                 )
                 if incremental:
                     logger.info(
@@ -552,7 +566,7 @@ class SyncEngine:
 
                 # Phase 4: Clean up local files that no longer exist remotely
                 deletes = self.cleanup_extra_local_files(
-                    relay_id, folder_resource, new_filemeta, remote_paths, diff_log
+                    relay_id, folder_resource, mirrored_filemeta, remote_paths, diff_log
                 )
 
                 # The mirror cannot stop a deletion from reaching Relay, and

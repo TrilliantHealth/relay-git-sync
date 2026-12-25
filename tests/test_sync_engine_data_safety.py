@@ -90,6 +90,9 @@ class FakePersistence:
     def find_local_file_by_doc_id(self, relay_id, folder_uuid, doc_id):
         return None
 
+    def is_excluded(self, relay_id, folder_uuid, path):
+        return False
+
 
 @pytest.fixture
 def engine(tmp_path):
